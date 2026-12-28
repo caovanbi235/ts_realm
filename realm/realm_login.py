@@ -125,6 +125,8 @@ def install(client_module) -> None:
     patch_potion_data(client_module)
     from . import char_skills
     char_skills.install(client_module)     # nhận skill Quang / Ám (22xxx, 23xxx) của nhân vật
+    from . import special_skills
+    special_skills.install(client_module)  # đặc kỹ (skill thức tỉnh) mà dữ liệu ts_bot thiếu
     from . import weapon_skills
     weapon_skills.install(client_module)   # sau patch_pet_list: phải đọc vũ khí trước khi cắt ThingData
     from . import pet_order
