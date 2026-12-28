@@ -57,7 +57,9 @@ class AccountPanel extends LinearLayout {
     /** Skill mặc định từng võ tướng: mã võ tướng -> ô chọn skill. */
     private LinearLayout petSkBox;
     private final java.util.LinkedHashMap<Long, Spinner> petSk = new java.util.LinkedHashMap<>();
-    private String petSkSig = "";
+    private String petSkSig = "", charSkSig = "";
+    /** Bảng Skill chung: skill đánh của nhân vật. */
+    private Spinner charSk;
     private TextView wbLine, npcLine, fightLine, charRow, petRow, bossRow, recentView;
     private LinearLayout loginCard, actCard, cbCard;
     private Spinner cbItem;
@@ -469,9 +471,9 @@ class AccountPanel extends LinearLayout {
         LinearLayout lbar = new LinearLayout(c);
         lbar.setOrientation(LinearLayout.HORIZONTAL);
         lbar.setPadding(0, 0, 0, Ui.dp(c, 4));
-        String[] lt = {"Boss TG", "40 NPC", "Nhị Kiều · 2K", "Skill võ tướng"};
-        for (int i = 0; i < lt.length; i++) {
-            final int idx = i;
+        String[] lt = {"Boss TG", "40 NPC", "Nhị Kiều · 2K", "⭐ Skill chung"};
+        for (int idx0 : new int[]{3, 0, 1, 2}) {          // Skill chung đứng đầu
+            final int i = idx0, idx = idx0;
             loChips[i] = chip(c, lt[i], v -> showLoadout(idx));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.rightMargin = Ui.dp(c, 6);
@@ -489,9 +491,15 @@ class AccountPanel extends LinearLayout {
         loWb = new LoadoutBox(c, loViews[0], "Đánh boss", "lo_", false);
         loNpc = new LoadoutBox(c, loViews[1], "40 NPC", "lo_npc40_");
         loNk = new LoadoutBox(c, loViews[2], "Nhị Kiều và 2K", "lo_nk_");
-        loViews[3].addView(Ui.text(c, "Võ tướng dùng skill này khi đủ SP (cả pet ra trận lẫn võ tướng phụ khi đi party). "
+        loViews[3].addView(Ui.text(c, "Bảng này dùng cho mọi hoạt động: 2K, Nhị Kiều, 40 NPC, Boss TG, phó bản, Tự Đánh. Đủ SP thì đánh skill đã chọn "
+                + "(nhân vật, pet ra trận, võ tướng phụ khi đi party); chế độ nào chọn skill riêng thì theo skill riêng. "
                 + "'Tự động': có skill giải thì đi giải, có skill khống chế thì khống chế con nguy hiểm, còn lại đánh dame cao nhất.",
                 12, Ui.DIM));
+        loViews[3].addView(label(c, "Nhân vật"));
+        charSk = spinner(c);
+        setItems(charSk, new long[]{0}, new String[]{"(đăng nhập để chọn)"}, 0);
+        charSk.setTag(null);                           // chưa có danh sách: giữ lựa chọn đã lưu
+        loViews[3].addView(charSk, spLp(c));
         petSkBox = new LinearLayout(c);
         petSkBox.setOrientation(LinearLayout.VERTICAL);
         petSkBox.setPadding(0, Ui.dp(c, 6), 0, 0);
@@ -611,7 +619,7 @@ class AccountPanel extends LinearLayout {
         buildRule(c, secRule);
         invView = new InvView(c, tab, prefs);
         secInv.addView(invView);
-        showLoadout(Math.max(0, Math.min(3, prefs.getInt("lo_tab", 2))));
+        showLoadout(Math.max(0, Math.min(3, prefs.getInt("lo_tab", 3))));
         showSection(legend ? prefs.getInt("section", SEC_LOHK) : SEC_ACC);
         if (legend) setLegendIn(false);
     }
@@ -5948,7 +5956,7 @@ class AccountPanel extends LinearLayout {
         /** Boss TG lưu khoá mới: bản cũ còn giữ ngầm lựa chọn từ lúc ô này bị ẩn, không được tự sống lại. */
         final String charKey;
 
-        /** ``withSkills`` false (Boss TG): chỉ chọn skill đánh của nhân vật, pet tự đánh skill mạnh nhất. */
+        /** ``withSkills`` false (Boss TG): chỉ chọn riêng skill đánh của nhân vật, pet theo bảng Skill chung. */
         LoadoutBox(Context c, LinearLayout box, String title, String prefix, boolean withSkills) {
             this.prefix = prefix;
             this.withSkills = withSkills;
@@ -5986,8 +5994,8 @@ class AccountPanel extends LinearLayout {
                         12, Ui.DIM));
             }
             box.addView(Ui.text(c, withSkills
-                    ? "Thiếu SP / chưa học thì bot tự đánh. Hồi sinh, giải khống chế, giải buff địch luôn ưu tiên trước."
-                    : "Nhân vật đánh skill đã chọn; để Tự động hoặc thiếu SP thì bot chọn skill mạnh nhất. Pet tự đánh. Ưu tiên giải Đẩu Chuyển, hồi sinh, giải khống chế, giải buff boss; SP dưới 30% thì hồi SP. Hồi đầy trước mỗi trận, hết thuốc thì dừng.", 12, Ui.DIM));
+                    ? "Chọn skill ở đây là dùng riêng cho chế độ này, thay cho bảng Skill chung. Thiếu SP / chưa học thì bot tự đánh. Hồi sinh, giải khống chế, giải buff địch luôn ưu tiên trước."
+                    : "Để 'Theo bảng Skill chung' thì dùng skill ở tab ⭐ Skill chung (cả pet); thiếu SP thì bot chọn skill mạnh nhất. Ưu tiên giải Đẩu Chuyển, hồi sinh, giải khống chế, giải buff boss; SP dưới 30% thì hồi SP. Hồi đầy trước mỗi trận, hết thuốc thì dừng.", 12, Ui.DIM));
             String[] tg = {"lên Pet", "lên Nhân vật"};
             setItems(charBuffTgt, new long[]{1, 2}, tg, prefs.getLong(prefix + "char_buff_tgt", 1));
             setItems(petBuffTgt, new long[]{1, 2}, tg, prefs.getLong(prefix + "pet_buff_tgt", 1));
@@ -6027,7 +6035,7 @@ class AccountPanel extends LinearLayout {
             long keepSkill = keep(petSkill, "pet_skill");
             long keepBuff = keep(petBuff, "pet_buff");
             JSONArray sk = petSkills(selectedId(pet));
-            fillSkills(petSkill, sk, true, "Tự động", keepSkill);
+            fillSkills(petSkill, sk, true, "Theo bảng Skill chung", keepSkill);
             fillSkills(petBuff, sk, false, "Không buff", keepBuff);
         }
 
@@ -6060,7 +6068,7 @@ class AccountPanel extends LinearLayout {
             JSONArray cs = lo.optJSONArray("char_skills");
             long keepCS = keep(charSkill, charKey);
             long keepCB = keep(charBuff, "char_buff");
-            fillSkills(charSkill, withSkills ? cs : damageOnly(cs), true, "Tự động", keepCS);
+            fillSkills(charSkill, withSkills ? cs : damageOnly(cs), true, "Theo bảng Skill chung", keepCS);
             fillSkills(charBuff, cs, false, "Không buff", keepCB);
             fillPetSkills();
             enable(cs != null && cs.length() > 0);
@@ -6231,8 +6239,17 @@ class AccountPanel extends LinearLayout {
         tkFails.setText(prefs.getString("tk_fails", "10"));
     }
 
+    private long charSkillChoice() {
+        return charSk.getTag() == null ? prefs.getLong("charsk", 0) : selectedId(charSk);
+    }
+
     private void applyPetSkills(JSONObject lo) {
         if (lo == null) return;
+        JSONArray cs = lo.optJSONArray("char_skills");
+        if (cs != null && cs.length() > 0 && !cs.toString().equals(charSkSig)) {
+            charSkSig = cs.toString();
+            fillSkills(charSk, damageOnly(cs), true, "Tự động", charSkillChoice());
+        }
         JSONArray pets = lo.optJSONArray("pets");
         if (pets == null || pets.length() == 0) return;
         String sig = pets.toString();
@@ -6291,6 +6308,7 @@ class AccountPanel extends LinearLayout {
         loWb.save(e);
         loNpc.save(e);
         loNk.save(e);
+        e.putLong("charsk", charSkillChoice());
         for (java.util.Map.Entry<Long, Long> ps : petSkillChoices().entrySet())
             e.putLong("petsk_" + ps.getKey(), ps.getValue());
         e.apply();
@@ -6391,6 +6409,7 @@ class AccountPanel extends LinearLayout {
             for (java.util.Map.Entry<Long, Long> e : petSkillChoices().entrySet())
                 if (e.getValue() != 0) ps.put(String.valueOf(e.getKey()), e.getValue());
             opts.put("pet_skills", ps);
+            opts.put("char_skill", charSkillChoice());
         } catch (Exception ignored) {}
         return opts;
     }

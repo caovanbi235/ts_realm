@@ -9,10 +9,12 @@ Ba chế độ, mỗi chế độ cấu hình riêng (app có 3 khung chọn):
   ``@_pet_role("boss")`` nên tự đổi pet trước trận. 40 NPC / Nhị Kiều: ``features`` gọi
   ``ensure_pet_role(vai)`` trước khi vào đánh và trả pet về vai mặc định khi xong.
 * Skill đánh: luật đặt ĐẦU danh sách luật của ts_bot (``battle_config["char"]`` /
-  ``["pets"][pet id]``). Boss dùng ``condition="boss"`` (giữ lại giữa các lần chạy). 40 NPC /
-  Nhị Kiều dùng ``condition="quest"`` (cả hai chạy với quest_mode) và được gỡ khi xong hoạt động
+  ``["pets"][pet id]``). Boss dùng ``condition="boss"`` (giữ lại giữa các lần chạy). 40 NPC
+  dùng ``condition="quest"``, Nhị Kiều / 2K dùng ``"always"``; cả hai được gỡ khi xong hoạt động
   (``clear``) để không lan sang phó bản. Skill chưa học / thiếu SP thì ts_bot tự bỏ qua luật đó.
   Giải Đẩu Chuyển / hồi sinh / giải khống chế / giải buff địch của ts_realm vẫn đứng trước.
+* Bảng skill chung (``apply_common``): skill đánh của nhân vật + từng võ tướng, dùng cho mọi hoạt động
+  (kể cả phó bản, Tự Đánh); đứng SAU skill chọn riêng của chế độ.
 * Buff: ``combat_rules.RULES["mode_buffs"][chế độ]`` - xem ``combat_rules.try_buff``.
 """
 from __future__ import annotations
@@ -23,7 +25,9 @@ BUFF_CATS = (4, 9, 19)           # buff phòng thủ / tăng chỉ số
 MODES = ("boss", "npc40", "nhi_kieu")
 TAG = "realm_boss"               # đánh dấu luật do ts_realm thêm, để gỡ/ghi đè lần sau
 TAGS = {"boss": TAG, "npc40": "realm_npc40", "nhi_kieu": "realm_nhi_kieu"}
-CONDITION = {"boss": "boss", "npc40": "quest", "nhi_kieu": "quest"}
+# nhi_kieu dùng "always": thành viên party đi theo đội trưởng không bật quest_mode nên "quest" không bao giờ khớp
+CONDITION = {"boss": "boss", "npc40": "quest", "nhi_kieu": "always"}
+COMMON_TAG = "realm_common"      # bảng skill chung: dùng ở mọi hoạt động khi chế độ đó không chọn skill riêng
 
 
 def _info(sid):
@@ -118,6 +122,31 @@ def apply(client, opts, rules_mod=None, mode="boss"):
         rules_mod.RULES["mode_buffs"] = mb
         if mode == "boss":
             rules_mod.RULES["boss_buffs"] = buffs   # tên cũ, giữ cho settings.json cũ
+    return cfg
+
+
+def apply_common(client, char_skill=0, pet_skills=None):
+    """Ghi bảng skill chung vào client (thay bảng cũ). ``pet_skills`` = {mã võ tướng: skill}; 0 = tự động."""
+    st = client.state
+    cfg = dict(getattr(st, "battle_config", None) or {})
+
+    def rule(sid):
+        return {"skill": int(sid), "target": "auto", "condition": "always", "tag": COMMON_TAG}
+
+    char = _strip(cfg.get("char") if isinstance(cfg.get("char"), list) else [], COMMON_TAG)
+    if int(char_skill or 0):
+        char.append(rule(char_skill))
+    cfg["char"] = char
+    pets = {k: _strip(v, COMMON_TAG) for k, v in dict(cfg.get("pets") or {}).items() if isinstance(v, list)}
+    for pid, sid in (pet_skills or {}).items():
+        if int(sid or 0):
+            pets.setdefault(str(int(pid)), []).append(rule(sid))
+    pets = {k: v for k, v in pets.items() if v}
+    if pets:
+        cfg["pets"] = pets
+    else:
+        cfg.pop("pets", None)
+    st.battle_config = cfg
     return cfg
 
 

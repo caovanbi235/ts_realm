@@ -994,13 +994,15 @@ def _char_stats(combat, state, unit):
 
 
 def _boss_skill(combat, state, unit, skills, sp):
-    """Skill đánh mặc định của nhân vật người dùng chọn cho Boss TG (luật tag realm_boss, ``loadout``).
-    Pet, chưa chọn, chưa học hoặc thiếu SP -> None (bot tự chọn)."""
-    if unit != combat.config.UNIT_CHAR:
-        return None
-    rules = (getattr(state, "battle_config", None) or {}).get("char")
+    """Skill đánh người dùng chọn cho Boss TG: skill riêng của Boss (tag realm_boss, chỉ nhân vật), rồi bảng
+    skill chung (realm_common, cả võ tướng). Chưa chọn, chưa học hoặc thiếu SP -> None (bot tự chọn)."""
+    cfg = getattr(state, "battle_config", None) or {}
+    if unit == combat.config.UNIT_CHAR:
+        rules = cfg.get("char")
+    else:
+        rules = (cfg.get("pets") or {}).get(str(getattr(state, "active_pet_id", None)))
     for r in rules if isinstance(rules, list) else ():
-        if isinstance(r, dict) and r.get("tag") == "realm_boss":
+        if isinstance(r, dict) and r.get("tag") in ("realm_boss", "realm_common"):
             sid = int(r.get("skill") or 0)
             if sid in (skills or ()) and _damage_skill(combat, sid) and sp >= combat._skill_cost(sid):
                 return sid

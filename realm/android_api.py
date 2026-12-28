@@ -233,7 +233,8 @@ class Session:
             settings["tower2k"] = dict(opts["tower2k"])
         if "team_dungeon_level" in opts:
             settings["team_dungeon_level"] = int(opts["team_dungeon_level"])
-        if isinstance(opts.get("pet_skills"), dict):     # skill mặc định từng võ tướng (app)
+        settings["char_skill"] = int(opts.get("char_skill") or 0)     # bảng skill chung: nhân vật
+        if isinstance(opts.get("pet_skills"), dict):     # bảng skill chung: từng võ tướng
             prefs = {}
             for k, v in opts["pet_skills"].items():
                 try:

@@ -76,6 +76,14 @@ class Runner:
             self.c.auto_combat = self._auto_combat_before
             del self._auto_combat_before
 
+    def _apply_common(self):
+        """Bảng skill chung (app: Đội hình › Skill chung): nhân vật + từng võ tướng, cho mọi hoạt động."""
+        from . import loadout
+        try:
+            loadout.apply_common(self.c, self.s.get("char_skill") or 0, self.s.get("pet_skills"))
+        except Exception as exc:
+            log.warning("Skill chung: không áp được (%s) -> đánh tự động", exc)
+
     def _loadout_on(self, mode):
         """Áp pet / skill đánh / buff người dùng chọn cho ``mode`` (npc40 / nhi_kieu).
         Trả True nếu đã đổi pet (để lúc xong đổi lại)."""
@@ -525,6 +533,7 @@ class Runner:
         try:
             self._support(True)                # đi party: võ tướng phụ cũng ra lệnh, không thì chờ 90s/lượt
             c.apply_auto_mode("battle", True)
+            self._apply_common()               # apply_auto_mode vừa nạp lại battle_config
             log.info("Tự Đánh: đã bật ở map %s", cur_map)
             while True:
                 why = self._cho_phep()
@@ -594,6 +603,7 @@ class Runner:
             try:
                 if n != "auto_fight":
                     self._restore_machinebox()
+                    self._apply_common()
                 ok = getattr(self, n)()
                 log.info("■ %s: %s", n, "xong" if ok else "không chạy / chưa xong")
             except Exception as exc:
