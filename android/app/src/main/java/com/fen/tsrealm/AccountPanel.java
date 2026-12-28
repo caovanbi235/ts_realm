@@ -51,7 +51,8 @@ class AccountPanel extends LinearLayout {
     private Spinner server;
     private LoadoutBox loWb, loNpc, loNk;
     private CheckBox remember, rememberPw, cWb, cWbTickets, cWbBuy, cNpc, cNk, cPbDon, cPbDoi;
-    private Button btnLogin, btnRun, btnStop, btnParty;
+    private Button btnLogin, btnRun, btnStop, btnParty, btnAuto;
+    private String curTask = "";
     private TextView stateLine, charLine, partyLine, noteLine;
     /** Skill mặc định từng võ tướng: mã võ tướng -> ô chọn skill. */
     private LinearLayout petSkBox;
@@ -449,6 +450,16 @@ class AccountPanel extends LinearLayout {
         LinearLayout pr = Ui.row(c);          // Ui.button rộng 0 + weight: phải nằm trong hàng ngang
         pr.addView(btnParty);
         actCard.addView(pr);
+        // Tự Đánh: nút cùng tên trong game (bật / tắt)
+        LinearLayout autoCard = Ui.card(c, "Tự Đánh");
+        autoCard.addView(Ui.text(c, "Giống nút Tự Đánh trong game: đứng ở bãi quái rồi bật, bot đánh liên tục tới khi tắt. "
+                + "Chết thì về thành như game.", 12, Ui.DIM));
+        btnAuto = Ui.button(c, "⚔  Bật Tự Đánh", Ui.OK);
+        btnAuto.setOnClickListener(v -> onAutoFightClick());
+        LinearLayout af = Ui.row(c);
+        af.addView(btnAuto);
+        autoCard.addView(af);
+        secRun.addView(autoCard);
         secRun.addView(actCard);
 
         sec2k.addView(build2k(c));
@@ -6325,6 +6336,27 @@ class AccountPanel extends LinearLayout {
                 "run", tab, feats.toString(), buildOpts().toString());
     }
 
+    private void onAutoFightClick() {
+        if ("running".equals(state)) {
+            btnAuto.setEnabled(false);                 // chờ đánh nốt trận; lần poll sau vẽ lại nút
+            Py.call(r -> poll(), "stop", tab);
+            return;
+        }
+        saveChoices();
+        Py.call(r -> { if (!r.optBoolean("ok")) toast(r.optString("error")); poll(); },
+                "run", tab, new JSONArray().put("auto_fight").toString(), buildOpts().toString());
+    }
+
+    /** Rảnh: bật được. Đang Tự Đánh: thành nút tắt. Đang chạy hoạt động khác: khoá. */
+    private void paintAutoFight() {
+        boolean on = "running".equals(state) && "auto_fight".equals(curTask);
+        boolean can = on || "online".equals(state);
+        btnAuto.setText(on ? "■  Tắt Tự Đánh" : "⚔  Bật Tự Đánh");
+        btnAuto.setBackground(Ui.round(getContext(), on ? Ui.BAD : Ui.OK, 10));
+        btnAuto.setEnabled(can);
+        btnAuto.setAlpha(can ? 1f : 0.4f);
+    }
+
     private JSONArray buildFeats(boolean partyOnly) {
         JSONArray feats = new JSONArray();
         if (cWb.isChecked() && !partyOnly) feats.put("world_boss");
@@ -6474,6 +6506,8 @@ class AccountPanel extends LinearLayout {
         charName = ch;
         String line = "● " + Ui.stateText(st);
         String task = s.optString("task", "");
+        curTask = task;
+        paintAutoFight();
         if (!task.isEmpty()) line += " — " + taskName(task);
         if ("error".equals(st) && !s.optString("error").isEmpty()) line += ": " + s.optString("error");
         stateLine.setText(line);
@@ -6716,6 +6750,7 @@ class AccountPanel extends LinearLayout {
             case "pb_doi": return "Phó bản đội";
             case "combine": return "Hợp vật phẩm";
             case "tower2k": return "2K leo tháp";
+            case "auto_fight": return "Tự Đánh";
             default: return t;
         }
     }
@@ -6728,6 +6763,7 @@ class AccountPanel extends LinearLayout {
         btnLogin.setEnabled(true);
         for (View v : new View[]{user, pass, server, remember, rememberPw}) v.setEnabled(!in && !busy);
         btnLogout.setVisibility(in ? VISIBLE : GONE);
+        paintAutoFight();
         btnRun.setEnabled("online".equals(state));
         btnRun.setAlpha("online".equals(state) ? 1f : 0.4f);
         btnParty.setEnabled("online".equals(state));

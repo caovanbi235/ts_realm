@@ -3,7 +3,7 @@
 Java gọi các hàm cấp module, mọi giá trị trả về là chuỗi JSON để Java đọc dễ:
     init(runtime_dir)                 -> {"ok": true, "servers": [...]}
     login(tab, user, pw, server)      -> {"ok": true}  (chạy nền; xem status)
-    run(tab, features_json, opts_json)-> {"ok": true}  features: ["world_boss","npc40","nhi_kieu",...]
+    run(tab, features_json, opts_json)-> {"ok": true}  features: ["world_boss","npc40","nhi_kieu","auto_fight",...]
     run_party(leader_tab, member_tabs_json, features_json, opts_json) -> 40 NPC / Nhị Kiều theo party
     form_party(leader_tab, member_tabs_json) -> chỉ lập đội (mời các tab cùng map), chạy nền
     tower2k(leader_tab, member_tabs_json, opts_json) -> nút "Tập trung 2K" (mời tab + tên người ngoài, đủ thì leo)
@@ -127,7 +127,7 @@ class Session:
         d = os.path.join(_SETTINGS.get("runtime_dir") or "runtime", "logs")
         return os.path.join(d, "tab_%s.log" % self.tab)
 
-    NOTE_KEYS = ("2K", "40 NPC", "Nhị Kiều", "Party", "party", "Xếp võ tướng", "▶", "■", "Boss TG", "Lỗi", "lỗi",
+    NOTE_KEYS = ("Tự Đánh", "2K", "40 NPC", "Nhị Kiều", "Party", "party", "Xếp võ tướng", "▶", "■", "Boss TG", "Lỗi", "lỗi",
                  "Xong lượt chạy", "Đã bấm dừng")
 
     def add_line(self, line):

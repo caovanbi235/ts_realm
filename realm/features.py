@@ -505,7 +505,83 @@ class Runner:
             return True
         return dest <= m <= top
 
-    ALL = ("world_boss", "nhi_kieu", "npc40", "pb_don", "pb_doi", "tower2k")
+    # ---- Tự Đánh ----
+    AUTO_FIGHT_HINT_S = 60
+
+    def auto_fight(self):
+        """Nút "Tự Đánh" của game (hộp máy 機關盒): bật rồi giữ tới khi bấm Dừng.
+
+        Bật = C:065-001 (+ chuỗi chuẩn bị của ts_bot), server cho quái vào trận; trong trận bot ra lệnh
+        đánh mỗi lượt. Tắt = C:065-002, đánh nốt trận đang dở rồi mới thôi ra lệnh."""
+        c = self.c
+        why = self._cho_phep()
+        if why:
+            log.info("Tự Đánh: %s", why)
+            return False
+        need_arm = c.in_combat()              # đang trong trận thì ts_bot chưa gửi lệnh bật -> hết trận gửi
+        c._auto_fight_off = False
+        fights, was_in, cur_map = 0, False, c.current_map
+        t0, hinted = time.time(), False
+        try:
+            self._support(True)                # đi party: võ tướng phụ cũng ra lệnh, không thì chờ 90s/lượt
+            c.apply_auto_mode("battle", True)
+            log.info("Tự Đánh: đã bật ở map %s", cur_map)
+            while True:
+                why = self._cho_phep()
+                if why:
+                    break
+                now_in = bool(c.state.in_battle)
+                if now_in and not was_in:
+                    fights += 1
+                was_in = now_in
+                if need_arm and not c.in_combat():
+                    need_arm = False
+                    c.combat_ready()
+                if c.current_map != cur_map:
+                    log.info("Tự Đánh: đã sang map %s (trước đó %s)", c.current_map, cur_map)
+                    cur_map = c.current_map
+                if not fights and not hinted and time.time() - t0 >= self.AUTO_FIGHT_HINT_S:
+                    hinted = True
+                    log.info("Tự Đánh: %ds chưa vào trận nào — nhân vật phải đứng ở bãi quái",
+                             self.AUTO_FIGHT_HINT_S)
+                self.stop.wait(0.5)
+        finally:
+            self._auto_fight_stop()
+        log.info("Tự Đánh: đã tắt (%s) — %d trận", why, fights)
+        return why == "đã bấm dừng"
+
+    def _auto_fight_stop(self):
+        """Tạm dừng hộp máy TRƯỚC rồi mới chờ hết trận (chờ trước thì quái kéo ngay vào trận kế)."""
+        c = self.c
+        # apply_auto_mode gửi chuỗi bật ở thread nền (~2s): chờ xong, không thì lệnh bật tới sau lệnh tắt
+        arm = "auto-battle-rearm-%s" % getattr(c, "_username", "")
+        for t in threading.enumerate():
+            if t.name == arm:
+                t.join(10)
+        try:
+            if c.running:
+                c._machinebox_force_paused = True      # S:065-002 trả về là do mình, đừng bật lại
+                c._machinebox_pause_sent_at = time.time()
+                c.send(0x41, b"\x02\x00")
+                c._auto_fight_off = True
+                c._wait_combat_clear(idle=2.0, cap=120.0)
+        except OSError:
+            pass
+        finally:
+            c.apply_auto_mode("battle", False)
+            self._support(False)
+
+    def _restore_machinebox(self):
+        """Hoạt động khác chạy sau khi tắt Tự Đánh: trả hộp máy về trạng thái lúc đăng nhập (đang bật),
+        vì ts_bot ghi nhận server có lúc bỏ qua lệnh đi khi chưa gửi 0x41."""
+        c = self.c
+        if getattr(c, "_auto_fight_off", False) and c.running:
+            c._auto_fight_off = False
+            c._machinebox_pause_sent_at = time.time()
+            c.rearm_ready()
+            c._machinebox_force_paused = False
+
+    ALL = ("world_boss", "nhi_kieu", "npc40", "pb_don", "pb_doi", "tower2k", "auto_fight")
 
     def run(self, names):
         for n in names:
@@ -516,6 +592,8 @@ class Runner:
                 continue
             log.info("▶ %s", n)
             try:
+                if n != "auto_fight":
+                    self._restore_machinebox()
                 ok = getattr(self, n)()
                 log.info("■ %s: %s", n, "xong" if ok else "không chạy / chưa xong")
             except Exception as exc:

@@ -16,6 +16,7 @@ TS Manager Mobile, gắn vào `train_bot.combat` lúc chạy.
 | Nhị Kiều (2k) | `nhi_kieu` | Chủ nhật 08:00–23:00. Leo tháp, thua thì hồi rồi leo tiếp |
 | Phó bản đơn | `pb_don` | Đi tới khi hết lượt |
 | Phó bản đội | `pb_doi` | Chủ phòng tạo phòng cấp `team_dungeon_level` (20/50/80/110) |
+| Tự Đánh | `auto_fight` | Như nút Tự Đánh trong game: đứng ở bãi quái rồi bật, đánh tới khi bấm Dừng (C:065-001 bật, C:065-002 tắt) |
 
 Luật đánh thêm (chỉ bật trong sự kiện/boss/phó bản, lúc farm thường không đổi):
 
